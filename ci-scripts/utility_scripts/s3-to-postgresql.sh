@@ -32,6 +32,8 @@ S3_BUCKET="konflux-perfscale-artifacts"
 S3_PREFIX="run-probe/"
 HORREUM_TEST_ID=372
 MAX_PARALLEL=16
+# Re-ingest window below MAX(start): catches late uploads / clock skew / partial
+# prior runs. Override via env if needed. See watermark filter below.
 WATERMARK_OVERLAP_HOURS="${WATERMARK_OVERLAP_HOURS:-6}"
 # Resolve s3-artifacts.py relative to this script (ci-scripts/), not cwd.
 S3_ARTIFACTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/s3-artifacts.py"
@@ -65,14 +67,17 @@ plog() {
     echo "$( date --utc -Ins ) [pid ${BASHPID}] $*"
 }
 
-# Remove the object from S3 (permanent skips only — successful ingests are retained).
+# Delete from S3. Call sites: permanent skips only (no load-test.json / bad .name).
+# Successful ingests deliberately do NOT call this (KONFLUX-16773 retain).
 s3_delete() {
     local key="$1"
     plog "Deleting s3://${S3_BUCKET}/${key}"
     s3_tools delete --bucket "${S3_BUCKET}" --remote "${key}"
 }
 
-# MAX(start) for HORREUM_TEST_ID as UTC ISO, or empty if none / no table.
+# Progress cursor for retain mode: newest data.start already in Postgres for this
+# Horreum test. Prints UTC ISO (...Z) or exits 0 with no output when the table is
+# missing / empty so the caller can fall back to "ingest everything listed".
 postgres_watermark() {
     POSTGRESQL_HOST="${POSTGRESQL_HOST}" POSTGRESQL_PORT="${POSTGRESQL_PORT}" \
     POSTGRESQL_USER="${POSTGRESQL_USER}" POSTGRESQL_PASS="${POSTGRESQL_PASS}" \
@@ -87,6 +92,7 @@ conn = psycopg2.connect(
 )
 try:
     with conn.cursor() as cur:
+        # Fresh DB / first run: no data table yet → empty watermark.
         cur.execute(
             "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname='public' AND tablename='data')"
         )
@@ -105,7 +111,12 @@ print(row[0].strftime("%Y-%m-%dT%H:%M:%SZ"))
 PY
 }
 
-# Epoch from Kanary key (...-YYYYMMDDTHHMMSSZ.tar.gz) or older underscore form; else fail.
+# Filename timestamp → unix epoch for watermark compare. Uses the key basename,
+# not S3 LastModified (upload time can lag the probe start encoded in the name).
+# Forms:
+#   ...-YYYYMMDDTHHMMSSZ.tar.gz          (current Kanary)
+#   ...-YYYY_MM_DDTHH_MM_SS_....tar.gz   (older underscore layout)
+# Returns 1 if neither matches → caller treats as "process with WARNING".
 key_epoch() {
     local key="$1" base ts
     base="${key##*/}"
@@ -276,7 +287,12 @@ fi
 
 echo "$( date --utc -Ins ) Found ${#KEYS[@]} tarball(s)"
 
-# Skip keys at/before MAX(start) - overlap so retained objects are not re-downloaded.
+# KONFLUX-16773 watermark filter (retain mode):
+#   cutoff = MAX(start) - WATERMARK_OVERLAP_HOURS
+#   key filename epoch <= cutoff → SKIP (already in Postgres; leave object in S3)
+#   key filename epoch >  cutoff → INGEST (new or inside overlap re-check window)
+#   unparseable filename         → INGEST with WARNING (don't silently drop)
+# Without this filter, retained objects would be re-downloaded every hour.
 echo "$( date --utc -Ins ) Querying Postgres watermark for horreum_testid=${HORREUM_TEST_ID}"
 watermark="$(postgres_watermark || true)"
 cutoff_epoch=0
