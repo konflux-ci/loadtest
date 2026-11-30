@@ -141,7 +141,7 @@ require (
 	github.com/onsi/gomega v1.44.0 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
-	github.com/openshift-pipelines/pipelines-as-code v0.46.0 // indirect
+	github.com/openshift-pipelines/pipelines-as-code v0.48.0 // indirect
 	github.com/openshift/api v0.0.0-20260420151639-34e60874783e // indirect
 	github.com/openshift/client-go v0.0.0-20260416131737-a19e91702ab5 // indirect
 	github.com/operator-framework/operator-lib v0.19.0 // indirect
