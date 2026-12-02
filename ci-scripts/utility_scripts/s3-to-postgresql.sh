@@ -76,8 +76,9 @@ s3_delete() {
 }
 
 # Progress cursor for retain mode: newest data.start already in Postgres for this
-# Horreum test. Prints UTC ISO (...Z) or exits 0 with no output when the table is
-# missing / empty so the caller can fall back to "ingest everything listed".
+# Horreum test. Prints UTC ISO (...Z) or exits 0 with no output when there are
+# no rows yet so the caller can fall back to "ingest everything listed".
+# A missing data table is a real fault — let the query raise.
 postgres_watermark() {
     POSTGRESQL_HOST="${POSTGRESQL_HOST}" POSTGRESQL_PORT="${POSTGRESQL_PORT}" \
     POSTGRESQL_USER="${POSTGRESQL_USER}" POSTGRESQL_PASS="${POSTGRESQL_PASS}" \
@@ -90,21 +91,13 @@ conn = psycopg2.connect(
     password=os.environ["POSTGRESQL_PASS"], host=os.environ["POSTGRESQL_HOST"],
     port=int(os.environ["POSTGRESQL_PORT"]),
 )
-try:
-    with conn.cursor() as cur:
-        # Fresh DB / first run: no data table yet → empty watermark.
-        cur.execute(
-            "SELECT EXISTS (SELECT FROM pg_tables WHERE schemaname='public' AND tablename='data')"
-        )
-        if not cur.fetchone()[0]:
-            sys.exit(0)
-        cur.execute(
-            "SELECT MAX(start) FROM data WHERE horreum_testid = %s",
-            (int(os.environ["HORREUM_TEST_ID"]),),
-        )
-        row = cur.fetchone()
-finally:
-    conn.close()
+with conn.cursor() as cur:
+    cur.execute(
+        "SELECT MAX(start) FROM data WHERE horreum_testid = %s",
+        (int(os.environ["HORREUM_TEST_ID"]),),
+    )
+    row = cur.fetchone()
+conn.close()
 if not row or row[0] is None:
     sys.exit(0)
 print(row[0].strftime("%Y-%m-%dT%H:%M:%SZ"))
