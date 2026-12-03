@@ -17,9 +17,11 @@
 # dispatch order; workers may finish out of order). Each worker uses its own staging dir
 # under the run tmpdir and tags its log lines with its own PID.
 #
-# After a successful ingest (or a permanent skip), the S3 object is deleted so we do not
-# rely on a local done-file on Jenkins (workspaces get cleaned). Failed ingests leave the
-# object in place for the next hourly run. Bucket lifecycle still expires anything left.
+# KONFLUX-16773: after successful ingest (or already-in-Postgres), move the object from
+# run-probe/ to downloaded/ (same key suffix) so canary artifacts remain for ≥7d triage
+# under downloaded/ while the hourly list of run-probe/ stays small. Permanent skips
+# (no load-test.json / unexpected .name) still delete. Failed ingests leave the object
+# in run-probe/ for the next hourly run. Bucket lifecycle still expires leftovers (~30d).
 
 # wait -n (worker throttling) needs bash >= 4.3
 if (( BASH_VERSINFO[0] < 4 )) || { (( BASH_VERSINFO[0] == 4 )) && (( BASH_VERSINFO[1] < 3 )); }; then
@@ -27,9 +29,10 @@ if (( BASH_VERSINFO[0] < 4 )) || { (( BASH_VERSINFO[0] == 4 )) && (( BASH_VERSIN
     exit 1
 fi
 
-# --- Constants: bucket/prefix to scan, Horreum test id, path to s3-artifacts.py ---
+# --- Constants: inbox/archive prefixes, Horreum test id, path to s3-artifacts.py ---
 S3_BUCKET="konflux-perfscale-artifacts"
 S3_PREFIX="run-probe/"
+S3_DOWNLOADED_PREFIX="downloaded/"
 HORREUM_TEST_ID=372
 MAX_PARALLEL=16
 # Resolve s3-artifacts.py relative to this script (ci-scripts/), not cwd.
@@ -64,11 +67,24 @@ plog() {
     echo "$( date --utc -Ins ) [pid ${BASHPID}] $*"
 }
 
-# Remove the object from S3 once we are done with it (success or permanent skip).
+# Delete from S3. Call sites: permanent skips only (no load-test.json / bad .name).
 s3_delete() {
     local key="$1"
     plog "Deleting s3://${S3_BUCKET}/${key}"
     s3_tools delete --bucket "${S3_BUCKET}" --remote "${key}"
+}
+
+# Archive an ingested object under downloaded/ (KONFLUX-16773). Same relative path
+# after the inbox prefix: run-probe/<cluster>/<type>/<file> → downloaded/<cluster>/<type>/<file>.
+s3_move_to_downloaded() {
+    local key="$1" dest
+    if [[ "${key}" != "${S3_PREFIX}"* ]]; then
+        plog "ERROR: cannot archive key outside ${S3_PREFIX}: ${key}"
+        return 1
+    fi
+    dest="${S3_DOWNLOADED_PREFIX}${key#"${S3_PREFIX}"}"
+    plog "Moving s3://${S3_BUCKET}/${key} -> s3://${S3_BUCKET}/${dest}"
+    s3_tools move --bucket "${S3_BUCKET}" --remote "${key}" --dest "${dest}"
 }
 
 # Temp folder for this run; delete it when the script exits
@@ -77,10 +93,10 @@ s3_delete() {
 tmpdir=$(mktemp -d)
 trap 'rm -rf "${tmpdir}"' EXIT
 
-# Ingest one S3 tarball: download -> extract -> enrich -> labels -> PostgreSQL -> delete.
+# Ingest one S3 tarball: download -> extract -> enrich -> labels -> PostgreSQL -> move to downloaded/.
 # Runs as a background worker; per-job state lives in its own mktemp dir under
 # ${tmpdir} (reaped by the EXIT trap). Returns non-zero on failure — the failed S3
-# object is deliberately left in place for the next run.
+# object is deliberately left in run-probe/ for the next run.
 process_key() {
     local key="$1"
     local work
@@ -179,7 +195,7 @@ process_key() {
         --schema "${SCHEMA_FILE}") >"${labels_file}"
 
     # Insert those labels into PostgreSQL. If the row is already there ("already exists"),
-    # treat that as OK and still delete the S3 object.
+    # treat that as OK and still archive the S3 object (KONFLUX-16773).
     plog "Inserting labels ${rest} start=${start_ts}"
     local out
     if ! out=$(labels-to-postgresql.py \
@@ -195,7 +211,7 @@ process_key() {
         --postgresql-db "${POSTGRESQL_DB}" \
         --debug 2>&1); then
         if echo "${out}" | grep -qi 'already exists'; then
-            plog "WARNING: already in PostgreSQL, deleting S3 object"
+            plog "WARNING: already in PostgreSQL, archiving S3 object"
         else
             plog "ERROR: labels-to-postgresql.py failed:"
             echo "${out}"
@@ -203,13 +219,14 @@ process_key() {
         fi
     fi
 
-    # Ingest succeeded (or already in DB) — remove from S3 so the next run won't see it.
-    s3_delete "${key}"
+    # Ingest succeeded (or already in DB) — move out of the inbox so the next list is small.
+    s3_move_to_downloaded "${key}"
     plog "Done with ${rest}"
 }
 
 # Prioritize newest uploads across all clusters/scenarios; preserve S3 helper order.
-# Older objects not reached before bucket lifecycle expiry may remain un-ingested.
+# Only run-probe/ is listed (inbox). Older unprocessed objects not reached before
+# bucket lifecycle expiry may remain un-ingested.
 # List failure (auth/network) must abort — an empty result only means "nothing to do".
 echo "$( date --utc -Ins ) Listing tarball(s)"
 list_out=$(s3_tools list --bucket "${S3_BUCKET}" --prefix "${S3_PREFIX}" --newest-first) \
@@ -225,7 +242,7 @@ fi
 echo "$( date --utc -Ins ) Found ${#KEYS[@]} tarball(s)"
 
 # Dispatch workers, at most MAX_PARALLEL running at once. A failing worker returns
-# non-zero and leaves its S3 object in place for the next run; the rest still process.
+# non-zero and leaves its S3 object in run-probe/ for the next run; the rest still process.
 fail=0
 for key in "${KEYS[@]}"; do
     process_key "${key}" &
@@ -236,7 +253,7 @@ for key in "${KEYS[@]}"; do
 done
 wait || fail=1
 if (( fail )); then
-    echo "$( date --utc -Ins ) ERROR: one or more ingests failed; their S3 objects remain for the next run"
+    echo "$( date --utc -Ins ) ERROR: one or more ingests failed; their S3 objects remain in ${S3_PREFIX} for the next run"
     exit 1
 fi
 

@@ -124,16 +124,42 @@ def download_file(s3_resource, bucket_name: str, remote_name: str, local_name: s
     logger.info(f"Downloaded {remote_name} to {local_name}")
 
 
+def move_file(s3_resource, bucket_name: str, source_key: str, dest_key: str) -> None:
+    """
+    Move an S3 object within the same bucket (server-side copy + delete source).
+    Used by KONFLUX-16773 to archive ingested probe tarballs under downloaded/.
+    """
+    logger.debug(f"Going to move s3://{bucket_name}/{source_key} -> {dest_key}")
+    client = s3_resource.meta.client
+    client.copy_object(
+        Bucket=bucket_name,
+        CopySource={"Bucket": bucket_name, "Key": source_key},
+        Key=dest_key,
+        ServerSideEncryption="AES256",
+    )
+    client.delete_object(Bucket=bucket_name, Key=source_key)
+    logger.info(
+        f"Moved s3://{bucket_name}/{source_key} -> s3://{bucket_name}/{dest_key}"
+    )
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="S3 artifact collector POC")
     parser.add_argument(
         "action",
-        choices=["push", "list", "download", "delete"],
+        choices=["push", "list", "download", "delete", "move"],
         help="Action to perform",
     )
     parser.add_argument("--bucket", required=True, help="S3 bucket name")
     parser.add_argument("--local", help="Local file path (for push/download)")
-    parser.add_argument("--remote", help="Remote S3 key (for push/download/delete)")
+    parser.add_argument(
+        "--remote",
+        help="Remote S3 key (for push/download/delete; source key for move)",
+    )
+    parser.add_argument(
+        "--dest",
+        help="Destination S3 key (for move)",
+    )
     parser.add_argument("--prefix", default="", help="Prefix filter (for list)")
     parser.add_argument(
         "--newest-first",
@@ -169,3 +195,8 @@ if __name__ == "__main__":
         if not args.remote:
             parser.error("delete requires --remote")
         delete_files(s3, args.bucket, args.remote)
+
+    elif args.action == "move":
+        if not args.remote or not args.dest:
+            parser.error("move requires --remote (source) and --dest")
+        move_file(s3, args.bucket, args.remote, args.dest)
