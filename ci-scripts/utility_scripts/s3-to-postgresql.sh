@@ -17,9 +17,11 @@
 # dispatch order; workers may finish out of order). Each worker uses its own staging dir
 # under the run tmpdir and tags its log lines with its own PID.
 #
-# KONFLUX-16773: successful ingests keep the S3 object (lifecycle expires ~30d) so canary
-# artifacts remain for ≥7d triage. Progress is MAX(start) in Postgres minus
-# WATERMARK_OVERLAP_HOURS; older keys are skipped. Permanent skips still delete.
+# KONFLUX-16773: after successful ingest (or already-in-Postgres), move the object from
+# run-probe/ to downloaded/ (same key suffix) so canary artifacts remain for ≥7d triage
+# under downloaded/ while the hourly list of run-probe/ stays small. Permanent skips
+# (no load-test.json / unexpected .name) still delete. Failed ingests leave the object
+# in run-probe/ for the next hourly run. Bucket lifecycle still expires leftovers (~30d).
 
 # wait -n (worker throttling) needs bash >= 4.3
 if (( BASH_VERSINFO[0] < 4 )) || { (( BASH_VERSINFO[0] == 4 )) && (( BASH_VERSINFO[1] < 3 )); }; then
@@ -27,14 +29,12 @@ if (( BASH_VERSINFO[0] < 4 )) || { (( BASH_VERSINFO[0] == 4 )) && (( BASH_VERSIN
     exit 1
 fi
 
-# --- Constants: bucket/prefix to scan, Horreum test id, path to s3-artifacts.py ---
+# --- Constants: inbox/archive prefixes, Horreum test id, path to s3-artifacts.py ---
 S3_BUCKET="konflux-perfscale-artifacts"
 S3_PREFIX="run-probe/"
+S3_DOWNLOADED_PREFIX="downloaded/"
 HORREUM_TEST_ID=372
 MAX_PARALLEL=16
-# Re-ingest window below MAX(start): catches late uploads / clock skew / partial
-# prior runs. Override via env if needed. See watermark filter below.
-WATERMARK_OVERLAP_HOURS="${WATERMARK_OVERLAP_HOURS:-6}"
 # Resolve s3-artifacts.py relative to this script (ci-scripts/), not cwd.
 S3_ARTIFACTS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/s3-artifacts.py"
 
@@ -68,65 +68,23 @@ plog() {
 }
 
 # Delete from S3. Call sites: permanent skips only (no load-test.json / bad .name).
-# Successful ingests deliberately do NOT call this (KONFLUX-16773 retain).
 s3_delete() {
     local key="$1"
     plog "Deleting s3://${S3_BUCKET}/${key}"
     s3_tools delete --bucket "${S3_BUCKET}" --remote "${key}"
 }
 
-# Progress cursor for retain mode: newest data.start already in Postgres for this
-# Horreum test. Prints UTC ISO (...Z) or exits 0 with no output when there are
-# no rows yet so the caller can fall back to "ingest everything listed".
-# A missing data table is a real fault — let the query raise.
-postgres_watermark() {
-    POSTGRESQL_HOST="${POSTGRESQL_HOST}" POSTGRESQL_PORT="${POSTGRESQL_PORT}" \
-    POSTGRESQL_USER="${POSTGRESQL_USER}" POSTGRESQL_PASS="${POSTGRESQL_PASS}" \
-    POSTGRESQL_DB="${POSTGRESQL_DB}" HORREUM_TEST_ID="${HORREUM_TEST_ID}" \
-    python3 - <<'PY'
-import os, sys
-import psycopg2
-conn = psycopg2.connect(
-    dbname=os.environ["POSTGRESQL_DB"], user=os.environ["POSTGRESQL_USER"],
-    password=os.environ["POSTGRESQL_PASS"], host=os.environ["POSTGRESQL_HOST"],
-    port=int(os.environ["POSTGRESQL_PORT"]),
-)
-with conn.cursor() as cur:
-    cur.execute(
-        "SELECT MAX(start) FROM data WHERE horreum_testid = %s",
-        (int(os.environ["HORREUM_TEST_ID"]),),
-    )
-    row = cur.fetchone()
-conn.close()
-if not row or row[0] is None:
-    sys.exit(0)
-print(row[0].strftime("%Y-%m-%dT%H:%M:%SZ"))
-PY
-}
-
-# Filename timestamp → unix epoch for watermark compare. Uses the key basename,
-# not S3 LastModified (upload time can lag the probe start encoded in the name).
-# Forms:
-#   ...-YYYYMMDDTHHMMSSZ.tar.gz          (current Kanary)
-#   ...-YYYY_MM_DDTHH_MM_SS_....tar.gz   (older underscore layout)
-# Returns 1 if neither matches → caller treats as "process with WARNING".
-key_epoch() {
-    local key="$1" base ts
-    base="${key##*/}"
-    base="${base%.tar.gz}"
-    if [[ "${base}" =~ ([0-9]{8}T[0-9]{6}Z)$ ]]; then
-        ts="${BASH_REMATCH[1]}"
-        date -u -d "${ts:0:4}-${ts:4:2}-${ts:6:2} ${ts:9:2}:${ts:11:2}:${ts:13:2}" +%s
-        return 0
+# Archive an ingested object under downloaded/ (KONFLUX-16773). Same relative path
+# after the inbox prefix: run-probe/<cluster>/<type>/<file> → downloaded/<cluster>/<type>/<file>.
+s3_move_to_downloaded() {
+    local key="$1" dest
+    if [[ "${key}" != "${S3_PREFIX}"* ]]; then
+        plog "ERROR: cannot archive key outside ${S3_PREFIX}: ${key}"
+        return 1
     fi
-    if [[ "${base}" =~ ([0-9]{4}_[0-9]{2}_[0-9]{2}T[0-9]{2}_[0-9]{2}_[0-9]{2}) ]]; then
-        ts="${BASH_REMATCH[1]}"
-        # shellcheck disable=SC2001
-        ts=$(echo "${ts}" | sed 's/\([0-9]\{4\}\)_\([0-9]\{2\}\)_\([0-9]\{2\}\)T\([0-9]\{2\}\)_\([0-9]\{2\}\)_\([0-9]\{2\}\)/\1-\2-\3 \4:\5:\6/')
-        date -u -d "${ts}" +%s
-        return 0
-    fi
-    return 1
+    dest="${S3_DOWNLOADED_PREFIX}${key#"${S3_PREFIX}"}"
+    plog "Moving s3://${S3_BUCKET}/${key} -> s3://${S3_BUCKET}/${dest}"
+    s3_tools move --bucket "${S3_BUCKET}" --remote "${key}" --dest "${dest}"
 }
 
 # Temp folder for this run; delete it when the script exits
@@ -135,10 +93,10 @@ key_epoch() {
 tmpdir=$(mktemp -d)
 trap 'rm -rf "${tmpdir}"' EXIT
 
-# Ingest one S3 tarball: download -> extract -> enrich -> labels -> PostgreSQL (retain in S3).
+# Ingest one S3 tarball: download -> extract -> enrich -> labels -> PostgreSQL -> move to downloaded/.
 # Runs as a background worker; per-job state lives in its own mktemp dir under
 # ${tmpdir} (reaped by the EXIT trap). Returns non-zero on failure — the failed S3
-# object is deliberately left in place for the next run.
+# object is deliberately left in run-probe/ for the next run.
 process_key() {
     local key="$1"
     local work
@@ -237,7 +195,7 @@ process_key() {
         --schema "${SCHEMA_FILE}") >"${labels_file}"
 
     # Insert those labels into PostgreSQL. If the row is already there ("already exists"),
-    # treat that as OK; retain the S3 object either way (KONFLUX-16773).
+    # treat that as OK and still archive the S3 object (KONFLUX-16773).
     plog "Inserting labels ${rest} start=${start_ts}"
     local out
     if ! out=$(labels-to-postgresql.py \
@@ -253,7 +211,7 @@ process_key() {
         --postgresql-db "${POSTGRESQL_DB}" \
         --debug 2>&1); then
         if echo "${out}" | grep -qi 'already exists'; then
-            plog "WARNING: already in PostgreSQL, retaining S3 object"
+            plog "WARNING: already in PostgreSQL, archiving S3 object"
         else
             plog "ERROR: labels-to-postgresql.py failed:"
             echo "${out}"
@@ -261,11 +219,14 @@ process_key() {
         fi
     fi
 
-    plog "Done with ${rest} (S3 object retained)"
+    # Ingest succeeded (or already in DB) — move out of the inbox so the next list is small.
+    s3_move_to_downloaded "${key}"
+    plog "Done with ${rest}"
 }
 
 # Prioritize newest uploads across all clusters/scenarios; preserve S3 helper order.
-# Older objects not reached before bucket lifecycle expiry may remain un-ingested.
+# Only run-probe/ is listed (inbox). Older unprocessed objects not reached before
+# bucket lifecycle expiry may remain un-ingested.
 # List failure (auth/network) must abort — an empty result only means "nothing to do".
 echo "$( date --utc -Ins ) Listing tarball(s)"
 list_out=$(s3_tools list --bucket "${S3_BUCKET}" --prefix "${S3_PREFIX}" --newest-first) \
@@ -280,46 +241,10 @@ fi
 
 echo "$( date --utc -Ins ) Found ${#KEYS[@]} tarball(s)"
 
-# KONFLUX-16773 watermark filter (retain mode):
-#   cutoff = MAX(start) - WATERMARK_OVERLAP_HOURS
-#   key filename epoch <= cutoff → SKIP (already in Postgres; leave object in S3)
-#   key filename epoch >  cutoff → INGEST (new or inside overlap re-check window)
-#   unparseable filename         → INGEST with WARNING (don't silently drop)
-# Without this filter, retained objects would be re-downloaded every hour.
-echo "$( date --utc -Ins ) Querying Postgres watermark for horreum_testid=${HORREUM_TEST_ID}"
-watermark="$(postgres_watermark || true)"
-cutoff_epoch=0
-if [[ -n "${watermark}" ]]; then
-    cutoff_epoch=$(date -u -d "${watermark} - ${WATERMARK_OVERLAP_HOURS} hours" +%s)
-    echo "$( date --utc -Ins ) Watermark MAX(start)=${watermark}; cutoff=${WATERMARK_OVERLAP_HOURS}h earlier"
-else
-    echo "$( date --utc -Ins ) No rows for test ${HORREUM_TEST_ID} yet; ingesting all listed keys"
-fi
-
-KEYS_TO_PROCESS=()
-skipped=0
-for key in "${KEYS[@]}"; do
-    if epoch=$(key_epoch "${key}"); then
-        if (( epoch <= cutoff_epoch )); then
-            echo "$( date --utc -Ins ) SKIP (at/before watermark): ${key}"
-            skipped=$((skipped + 1))
-            continue
-        fi
-    else
-        echo "$( date --utc -Ins ) WARNING: no timestamp in key, will process: ${key}"
-    fi
-    KEYS_TO_PROCESS+=("${key}")
-done
-echo "$( date --utc -Ins ) ${#KEYS_TO_PROCESS[@]} to ingest, ${skipped} skipped by watermark"
-if [[ ${#KEYS_TO_PROCESS[@]} -eq 0 ]]; then
-    echo "$( date --utc -Ins ) Nothing newer than watermark"
-    exit 0
-fi
-
 # Dispatch workers, at most MAX_PARALLEL running at once. A failing worker returns
-# non-zero and leaves its S3 object in place for the next run; the rest still process.
+# non-zero and leaves its S3 object in run-probe/ for the next run; the rest still process.
 fail=0
-for key in "${KEYS_TO_PROCESS[@]}"; do
+for key in "${KEYS[@]}"; do
     process_key "${key}" &
     # Throttle: when MAX_PARALLEL workers are running, wait for any one to finish.
     while [[ $(jobs -rp | wc -l) -ge ${MAX_PARALLEL} ]]; do
@@ -328,7 +253,7 @@ for key in "${KEYS_TO_PROCESS[@]}"; do
 done
 wait || fail=1
 if (( fail )); then
-    echo "$( date --utc -Ins ) ERROR: one or more ingests failed; their S3 objects remain for the next run"
+    echo "$( date --utc -Ins ) ERROR: one or more ingests failed; their S3 objects remain in ${S3_PREFIX} for the next run"
     exit 1
 fi
 
