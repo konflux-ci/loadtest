@@ -124,9 +124,7 @@ def download_file(s3_resource, bucket_name: str, remote_name: str, local_name: s
     logger.info(f"Downloaded {remote_name} to {local_name}")
 
 
-def move_file(
-    s3_resource, bucket_name: str, source_key: str, dest_key: str
-) -> None:
+def move_file(s3_resource, bucket_name: str, source_key: str, dest_key: str) -> None:
     """
     Move an S3 object within the same bucket (server-side copy + delete source).
     Used by KONFLUX-16773 to archive ingested probe tarballs under downloaded/.
@@ -140,7 +138,9 @@ def move_file(
         ServerSideEncryption="AES256",
     )
     client.delete_object(Bucket=bucket_name, Key=source_key)
-    logger.info(f"Moved s3://{bucket_name}/{source_key} -> s3://{bucket_name}/{dest_key}")
+    logger.info(
+        f"Moved s3://{bucket_name}/{source_key} -> s3://{bucket_name}/{dest_key}"
+    )
 
 
 if __name__ == "__main__":
