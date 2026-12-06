@@ -3584,8 +3584,8 @@ github.com/klauspost/cpuid/v2 v2.2.3/go.mod h1:RVVoqg1df56z8g3pUjL/3lE5UfnlrJX8t
 github.com/klauspost/cpuid/v2 v2.2.5/go.mod h1:Lcz8mBdAVJIBVzewtcLocK12l3Y+JytZYpaMropDUws=
 github.com/konflux-ci/application-api v0.0.0-20260927062134-a189c1676a85 h1:/BWOJ0uG0iW4zN2lspFIR+ZgYLduijA3gqUy12sITCM=
 github.com/konflux-ci/application-api v0.0.0-20260927062134-a189c1676a85/go.mod h1:948Z+a1IbfRT0RtoHzWWSN9YEucSbMJTHaMhz7dVICc=
-github.com/konflux-ci/e2e-tests v0.0.0-20261026131115-100538aff5db h1:3xCwvoqoJ6y0ykl0FCsQnOlsnkNAJFpaBeY9Njg4xyA=
-github.com/konflux-ci/e2e-tests v0.0.0-20261026131115-100538aff5db/go.mod h1:F58gaInT4SPWUQfLS0nY6kuAsis8UDQ7vmZF72nNvDM=
+github.com/konflux-ci/e2e-tests v0.0.0-20261203064427-2df1e421ed21 h1:yHS4QP7bAGUvCqVfYxgZH+4V7lfPSjqBoKQA9hl9ESM=
+github.com/konflux-ci/e2e-tests v0.0.0-20261203064427-2df1e421ed21/go.mod h1:F58gaInT4SPWUQfLS0nY6kuAsis8UDQ7vmZF72nNvDM=
 github.com/konflux-ci/image-controller v0.0.0-20260623200458-d2ed99f6f8a6 h1:unHHejWIh6mNxV4aWNgFPFdMbf1j0s+unz2nY6655fI=
 github.com/konflux-ci/image-controller v0.0.0-20260623200458-d2ed99f6f8a6/go.mod h1:0KOAru0FoyWld0DJNVwHVRDuHCTydaIlvYSMWd/FPvs=
 github.com/konflux-ci/integration-service v0.0.0-20260908121035-278281fdf582 h1:Mns75Gog894C8WQ9HlonVCqQN9spOBZUprd/jP4v4io=
