@@ -18,10 +18,11 @@
 # under the run tmpdir and tags its log lines with its own PID.
 #
 # KONFLUX-16773: after successful ingest (or already-in-Postgres), move the object from
-# run-probe/ to downloaded/ (same key suffix) so canary artifacts remain for ≥7d triage
-# under downloaded/ while the hourly list of run-probe/ stays small. Permanent skips
-# (no load-test.json / unexpected .name) still delete. Failed ingests leave the object
-# in run-probe/ for the next hourly run. Bucket lifecycle still expires leftovers (~30d).
+# run-probe/... to downloaded/run-probe/... (full key under downloaded/) so canary
+# artifacts remain for ≥7d triage while the hourly list of run-probe/ stays small.
+# Permanent skips (no load-test.json / unexpected .name) still delete. Failed ingests
+# leave the object in run-probe/ for the next hourly run. Bucket lifecycle still
+# expires leftovers (~30d).
 
 # wait -n (worker throttling) needs bash >= 4.3
 if (( BASH_VERSINFO[0] < 4 )) || { (( BASH_VERSINFO[0] == 4 )) && (( BASH_VERSINFO[1] < 3 )); }; then
@@ -74,15 +75,16 @@ s3_delete() {
     s3_tools delete --bucket "${S3_BUCKET}" --remote "${key}"
 }
 
-# Archive an ingested object under downloaded/ (KONFLUX-16773). Same relative path
-# after the inbox prefix: run-probe/<cluster>/<type>/<file> → downloaded/<cluster>/<type>/<file>.
+# Archive an ingested object under downloaded/ (KONFLUX-16773). Keep the full key so
+# consumers see the same path with only a downloaded/ prefix:
+# run-probe/<cluster>/<type>/<file> → downloaded/run-probe/<cluster>/<type>/<file>.
 s3_move_to_downloaded() {
     local key="$1" dest
     if [[ "${key}" != "${S3_PREFIX}"* ]]; then
         plog "ERROR: cannot archive key outside ${S3_PREFIX}: ${key}"
         return 1
     fi
-    dest="${S3_DOWNLOADED_PREFIX}${key#"${S3_PREFIX}"}"
+    dest="${S3_DOWNLOADED_PREFIX}${key}"
     plog "Moving s3://${S3_BUCKET}/${key} -> s3://${S3_BUCKET}/${dest}"
     s3_tools move --bucket "${S3_BUCKET}" --remote "${key}" --dest "${dest}"
 }
