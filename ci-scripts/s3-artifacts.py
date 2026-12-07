@@ -127,7 +127,8 @@ def download_file(s3_resource, bucket_name: str, remote_name: str, local_name: s
 def move_file(s3_resource, bucket_name: str, source_key: str, dest_key: str) -> None:
     """
     Move an S3 object within the same bucket (server-side copy + delete source).
-    Used by KONFLUX-16773 to archive ingested probe tarballs under downloaded/.
+    Used by KONFLUX-16773 to archive ingested probe tarballs under
+    downloaded/run-probe/... (full source key prefixed with downloaded/).
     """
     logger.debug(f"Going to move s3://{bucket_name}/{source_key} -> {dest_key}")
     client = s3_resource.meta.client
