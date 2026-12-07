@@ -744,6 +744,14 @@
   - run-stone-prod-p02-2026_11_02T06_20_02_391000000_00_00
   type: loadtest
 - caused_by: cluster
+  id: component_failed_creation_because_api_request_did_not_complete_within_requested_timeout_context_deadline_exceeded
+  note: ''
+  reason: Component failed creation because API request did not complete within requested timeout (context deadline exceeded)
+  regexp: 'Component failed creation: unable to create the Component [^ ]+: Timeout: request did not complete within requested timeout - context deadline exceeded'
+  test_dir:
+  - run-probe-stone-prod-p02-container-multi-arch-20261202T084225Z
+  type: loadtest
+- caused_by: cluster
   id: component_or_application_creation_failed_because_tls_handshake_to_the_cluster_api_server_timed_out
   note: ''
   reason: Component or Application creation failed because TLS handshake to the cluster API server timed out
@@ -1051,6 +1059,14 @@
   regexp: 'Creation time check failed for IR and PR: failed to get MR [0-9]+: Get .https://gitlab\.cee\.redhat\.com/api/v4/projects/[^ ]+.: read tcp [0-9.]+:[0-9]+->[0-9.]+:[0-9]+: read: connection timed out'
   test_dir:
   - run-probe-kflux-ocp-p01-container-single-arch-20261119T101723Z
+  type: loadtest
+- caused_by: github.com
+  id: creation_time_check_failed_because_github_api_returned_422_as_too_many_files_changed_in_the_pr
+  note: ''
+  reason: Creation time check failed because GitHub API returned 422 as too many files changed in the PR
+  regexp: 'Creation time check failed for IR and PR: failed to get PR [0-9]+: GET https://api\.github\.com/repos/[^ ]+/pulls/[0-9]+: 422 The request could not be processed because too many files changed'
+  test_dir:
+  - run-stone-stg-rh01-2026_12_02T12_09_02_270000000_00_00
   type: loadtest
 - caused_by: test
   id: creation_time_check_failed_because_github_returned_401_bad_credentials
@@ -1922,6 +1938,14 @@
   - run-stone-prd-rh01-2026_04_27T14_48_30_724000000_00_00
   type: logs
 - caused_by: quay.io
+  id: image_checks_failed_to_pull_image_layers_from_quay_io_cdn_because_connection_timed_out
+  note: ''
+  reason: Image checks failed to pull image layers from quay.io CDN because connection timed out
+  regexp: 'Get .{0,2}https://cdn[0-9]+\.quay\.io/[^ ]+.{0,2}: dial tcp [0-9.]+:443: i/o timeout'
+  test_dir:
+  - failed-run-probe-kflux-stg-p02-container-multi-arch-20261202T111229Z
+  type: logs
+- caused_by: quay.io
   id: image_index_build_failed_because_quay_io_returned_connection_reset_by_peer
   note: ''
   reason: Image index build failed because quay.io returned connection reset by peer
@@ -2196,6 +2220,14 @@
   regexp: 'Librepo error: Checksum error .*fedora.*primary.xml.zck: Unable to read zchunk lead'
   test_dir:
   - run-stone-prd-rh01-2026_02_10T12_44_33_768000000_00_00
+  type: logs
+- caused_by: registry.access.redhat.com
+  id: mock_hermetic_repo_failed_to_sync_bootstrap_image_because_registry_access_redhat_com_returned_unauthorized_when_fetching_blob
+  note: ''
+  reason: mock-hermetic-repo failed to sync bootstrap image because registry.access.redhat.com returned unauthorized when fetching blob
+  regexp: 'Error copying ref .docker://registry\.access\.redhat\.com/[^ ]+.: reading blob [^ ]+: fetching blob: unauthorized: Access to the requested resource is not authorized'
+  test_dir:
+  - run-kflux-rhel-p01-2026_11_30T18_39_03_519000000_00_00
   type: logs
 - caused_by: MPC
   id: mpc_failed_to_provision_a_remote_build_host_because_no_hosts_were_configured_for_the_requested_platform
@@ -2556,6 +2588,14 @@
   regexp: '.message.: .pod status ..Initialized..:..False..; message: ..containers with incomplete status: \[.*place-scripts.*\].'
   test_dir:
   - run-stone-prd-rh02-2026_01_08T15_08_01_609000000_00_00
+  type: condition
+- caused_by: cluster
+  id: pipelinerun_failed_because_taskrun_was_stuck_in_pending_state_without_further_details
+  note: ''
+  reason: PipelineRun failed because TaskRun was stuck in Pending state without further details
+  regexp: '.message.: .Pending., .reason.: .Pending., .status.: .Unknown., .type.: .Succeeded.'
+  test_dir:
+  - run-kflux-stg-p02-2026_11_30T23_33_02_040000000_00_00
   type: condition
 - caused_by: cluster
   id: pipelinerun_failed_due_to_etcd_request_timeout
@@ -3017,6 +3057,14 @@
   test_dir:
   - run-stone-prod-p02-2026_01_13T17_05_43_269000000_00_00
   type: loadtest
+- caused_by: pipelines-controller
+  id: release_pipeline_run_failed_because_task_resolution_was_missing_required_hub_resolver_params_name_and_version
+  note: ''
+  reason: Release pipeline run failed because task resolution was missing required hub resolver params name and version
+  regexp: 'Release pipeline run failed: PipelineRun [^ ]+ in namespace [^ ]+ failed: .*failed to validate params: missing required hub resolver params: name, version'
+  test_dir:
+  - failed-run-probe-stone-stage-p01-container-single-arch-20261203T193737Z
+  type: loadtest
 - caused_by: quay.io
   id: release_pipeline_trusted_artifact_upload_failed_due_to_quay_io_authentication
   note: ''
@@ -3120,6 +3168,14 @@
   regexp: 'copying system image from manifest list: writing blob: storing blob to file .* happened during read: unexpected EOF .while reconnecting: Get .https://[^ ]*quay.io/'
   test_dir:
   - run-kflux-prd-rh03-2026_06_16T23_45_52_292000000_00_00
+  type: logs
+- caused_by: MPC
+  id: remote_build_over_ssh_failed_because_mpc_build_vm_closed_the_connection
+  note: ''
+  reason: Remote build over SSH failed because MPC build VM closed the connection
+  regexp: Connection closed by [0-9.]+ port 22
+  test_dir:
+  - run-kflux-rhel-p01-2026_12_03T03_39_02_180000000_00_00
   type: logs
 - caused_by: test
   id: repo_forking_failed_as_gitlab_cee_says_401_unauthorized
@@ -3257,6 +3313,14 @@
   regexp: 'FAIL\(80\): Repo forking failed: error getting project [^ ]+: GET https://gitlab\.cee\.redhat\.com/api/v4/projects/[^ ]+: 500 .*'
   test_dir:
   - run-stone-prod-p02-2026_02_21T11_50_36_990000000_00_00
+  type: loadtest
+- caused_by: gitlab.cee.redhat.com
+  id: repo_forking_failed_because_gitlab_cee_request_ended_with_tls_handshake_timeout
+  note: ''
+  reason: Repo forking failed because GitLab CEE request ended with TLS handshake timeout
+  regexp: 'Repo forking failed: error getting project [^ ]+: Get .https://gitlab\.cee\.redhat\.com/api/[^ ]+.: net/http: TLS handshake timeout'
+  test_dir:
+  - failed-run-probe-kflux-stg-p02-container-single-arch-20261203T040052Z
   type: loadtest
 - caused_by: gitlab.cee.redhat.com
   id: repo_forking_failed_because_gitlab_cee_returned_404_on_permanently_deleting_project
@@ -4142,6 +4206,14 @@
   regexp: 'Failed to collect events: failed to list events in namespace [^ ]+: Get .[^ ]+.: dial tcp: lookup [^ ]+ on [0-9.]+:53: server misbehaving'
   test_dir: []
   type: loadtest
+- caused_by: registry.access.redhat.com
+  id: source_build_task_failed_to_copy_parent_source_image_because_access_redhat_com_returned_500_when_reading_image_signature
+  note: ''
+  reason: source-build task failed to copy parent source image because access.redhat.com returned 500 when reading image signature
+  regexp: 'Source image rejected: reading signature from https://access.redhat.com/[^ ]+: received unexpected HTTP status: 500 Internal Server Error'
+  test_dir:
+  - run-probe-kflux-lw-p01-container-single-arch-20261129T210931Z
+  type: logs
 - caused_by: quay.io
   id: source_image_build_failed_because_quay_io_returned_502_bad_gateway_when_requesting_bearer_token
   note: ''
@@ -4247,12 +4319,28 @@
   - run-kflux-prd-rh03-2026_02_15T16_16_58_697000000_00_00
   type: condition
 - caused_by: pipelines-controller
+  id: taskrun_resolution_failed_because_bundle_resolver_resource_could_not_be_decoded_as_yaml_due_to_control_characters
+  note: ''
+  reason: TaskRun resolution failed because bundle resolver resource could not be decoded as YAML due to control characters
+  regexp: '.message.: .error requesting remote resource: error getting ..bundleresolver.. [^ ]+: resolved resource validation error: decoding error: error converting YAML to JSON: yaml: control characters are not allowed., .reason.: .TaskRunResolutionFailed.'
+  test_dir:
+  - run-kflux-ocp-p01-2026_12_06T23_50_02_009000000_00_00
+  type: condition
+- caused_by: pipelines-controller
   id: taskrun_resolution_failed_because_missing_required_hub_resolver_params_version
   note: ''
   reason: TaskRun resolution failed because missing required hub resolver params version
   regexp: '.message.: .error requesting remote resource: invalid resource request .[^ ]+.: failed to validate params: missing required hub resolver params: version., .reason.: .TaskRunResolutionFailed.'
   test_dir:
   - run-probe-stone-stg-rh01-container-multi-arch-20261008T110229Z
+  type: condition
+- caused_by: pipelines-controller
+  id: taskrun_resolution_failed_because_remote_resource_resolution_for_step_ref_took_longer_than_global_timeout
+  note: ''
+  reason: TaskRun resolution failed because remote resource resolution for step ref took longer than global timeout
+  regexp: 'failed to resolve step ref for step .[^ ]+. \(index [0-9]+\): error requesting remote resource: resolution took longer than global timeout of [0-9a-z]+'
+  test_dir:
+  - failed-run-probe-kflux-stg-p02-container-single-arch-20261129T034055Z
   type: condition
 - caused_by: pipelines-controller
   id: taskrun_resolution_failed_because_tekton_encountered_invalid_yaml_control_characters
@@ -4457,6 +4545,14 @@
   test_dir:
   - run-stone-stg-rh01-2026_01_07T21_09_17_455000000_00_00
   type: loadtest
+- caused_by: quay.io
+  id: trusted_artifact_download_from_quay_io_cdn_terminated_with_eof_causing_tar_extraction_failure
+  note: ''
+  reason: Trusted artifact download from quay.io CDN terminated with EOF causing tar extraction failure
+  regexp: 'Get .{0,2}https://cdn[0-9]+\.quay\.io/[^ ]+.{0,2}: EOF'
+  test_dir:
+  - run-kflux-fedora-01-2026_12_05T10_11_01_921000000_00_00
+  type: logs
 - caused_by: quay.io
   id: trusted_artifact_upload_failed_because_quay_io_504_gateway_timeout
   note: ''
