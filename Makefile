@@ -19,7 +19,7 @@ bootstrap:
 	@echo "==> Installing pre-commit..."
 	uv tool install pre-commit || uv tool upgrade pre-commit
 	@echo "==> Installing golangci-lint..."
-	go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
 	@echo "==> Installing pre-commit hooks..."
 	@PATH="$(HOME)/.local/bin:$(PATH)" pre-commit install
 	@echo ""
