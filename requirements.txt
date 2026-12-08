@@ -5,4 +5,4 @@ matplotlib==3.11.2
 opentelemetry-api==1.46.1
 opentelemetry-sdk==1.46.1
 opentelemetry-exporter-otlp-proto-http==1.46.1
-boto3==1.44.18
+boto3==1.44.19
