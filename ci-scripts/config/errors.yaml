@@ -68,6 +68,14 @@
   test_dir:
   - run-stone-prod-p02-2026_08_05T16_40_17_745000000_00_00
   type: loadtest
+- caused_by: cluster
+  id: application_failed_creation_because_dns_resolution_of_the_cluster_api_server_failed_server_misbehaving
+  note: ''
+  reason: Application failed creation because DNS resolution of the cluster API server failed (server misbehaving)
+  regexp: 'Application failed creation: unable to create the Application [^ ]+: failed to get server groups: Get .[^ ]+.: dial tcp: lookup [^ ]+ on [0-9.]+:53: server misbehaving'
+  test_dir:
+  - run-kflux-lw-p01-2026_12_08T21_18_03_148000000_00_00
+  type: loadtest
 - caused_by: task
   id: apply_tags_task_failed_because_no_image_found_in_manifest_list_for_amd64_architecture
   note: ''
@@ -154,6 +162,14 @@
   - run-stone-prod-p02-2026_03_05T04_29_27_804000000_00_00
   - run-kflux-rhel-p01-2026_07_23T10_42_10_374000000_00_00
   type: logs
+- caused_by: task
+  id: build_failed_because_konflux_build_cli_prefetch_cachi2_crashed_with_a_deadlock_while_processing_base_image_layers
+  note: ''
+  reason: Build failed because konflux-build-cli prefetch (cachi2) crashed with a deadlock while processing base image layers
+  regexp: 'fatal error: all goroutines are asleep - deadlock!.*pgzip.*tar-split.*cachi2/output/deps/gomod'
+  test_dir:
+  - run-kflux-rhel-p01-2026_12_08T00_45_03_289000000_00_00
+  type: logs
 - caused_by: test
   id: build_failed_because_ssh_secret_provisioning_failed
   note: ''
@@ -193,6 +209,14 @@
   test_dir:
   - run-stone-prod-p01-2026_01_16T17_17_21_058000000_00_00
   - run-kflux-ocp-p01-2026_02_10T13_50_47_255000000_00_00
+  type: logs
+- caused_by: cluster
+  id: build_image_index_failed_because_buildah_could_not_unshare_clone_newuser_function_not_implemented
+  note: ''
+  reason: Build image index failed because buildah could not unshare(CLONE_NEWUSER) (Function not implemented)
+  regexp: 'Error during unshare\(CLONE_NEWUSER\): Function not implemented.*buildah manifest create failed: exit status 1.*failed to build image index: exit status 1.*Failed to build image index'
+  test_dir:
+  - run-kflux-stg-p02-2026_12_11T00_33_02_954000000_00_00
   type: logs
 - caused_by: quay.io
   id: build_image_index_task_failed_because_quay_io_returned_500_internal_server_error_when_fetching_config_blob
@@ -338,6 +362,14 @@
   test_dir:
   - run-stone-stage-p01-2026_04_21T17_09_03_471000000_00_00
   type: logs
+- caused_by: pipelines-controller
+  id: build_pipeline_could_not_run_because_taskrun_resource_request_update_failed_as_the_tekton_pipelines_validation_webhook_returned_eof
+  note: ''
+  reason: Build pipeline could not run because TaskRun resource request update failed as the tekton pipelines validation webhook returned EOF
+  regexp: 'Reason:CouldntGetTask Message:Pipeline [^ ]+ can''t be Run; it contains Tasks that don''t exist: Couldn''t retrieve Task [^:]+: error requesting remote resource: error updating resource request [^ ]+ with data: Internal error occurred: failed calling webhook .validation\.webhook\.pipeline\.tekton\.dev.: failed to call webhook: Post .https://tekton-pipelines-webhook\.openshift-pipelines\.svc:443/resource-validation\?timeout=10s.: EOF'
+  test_dir:
+  - failed-run-probe-kflux-stg-p02-container-multi-arch-20261208T155320Z
+  type: loadtest
 - caused_by: gitlab.cee.redhat.com
   id: build_pipeline_failed_because_git_task_resolver_clone_from_gitlab_cee_required_authentication
   note: ''
@@ -751,6 +783,22 @@
   test_dir:
   - run-probe-stone-prod-p02-container-multi-arch-20261202T084225Z
   type: loadtest
+- caused_by: application-controller
+  id: component_failed_creation_because_the_application_service_mutation_webhook_returned_eof
+  note: ''
+  reason: Component failed creation because the application-service mutation webhook returned EOF
+  regexp: 'Component failed creation: unable to create the Component [^ ]+: Internal error occurred: failed calling webhook .mcomponent\.kb\.io.: failed to call webhook: Post .https://application-service-webhook-service\.application-service\.svc:443/mutate-appstudio-redhat-com-v1alpha1-component\?timeout=10s.: EOF'
+  test_dir:
+  - failed-run-probe-kflux-stg-p02-container-single-arch-20261210T193123Z
+  type: loadtest
+- caused_by: application-controller
+  id: component_failed_creation_because_the_application_service_validation_webhook_gave_an_http_response_to_an_https_client
+  note: ''
+  reason: Component failed creation because the application-service validation webhook gave an HTTP response to an HTTPS client
+  regexp: 'Component failed creation: unable to create the Component [^ ]+: Internal error occurred: failed calling webhook .vcomponent\.kb\.io.: failed to call webhook: Post .https://application-service-webhook-service\.application-service\.svc:443/validate-appstudio-redhat-com-v1alpha1-component\?timeout=10s.: http: server gave HTTP response to HTTPS client'
+  test_dir:
+  - failed-run-probe-kflux-stg-p02-container-single-arch-20261211T013125Z
+  type: loadtest
 - caused_by: cluster
   id: component_or_application_creation_failed_because_tls_handshake_to_the_cluster_api_server_timed_out
   note: ''
@@ -902,6 +950,14 @@
   reason: Couldnt get task via buldles resolver from quay.io due to manifest unknown
   regexp: 'Build Pipeline Run failed run: PipelineRun for component [^ ]+ in namespace [^ ]+ failed: .* Reason:CouldntGetTask Message:Pipeline [^ ]+ can''t be Run; it contains Tasks that don''t exist: Couldn''t retrieve Task .resolver type bundles.*name = .* cannot retrieve the oci image: GET https://quay.io/[^ ]+: MANIFEST_UNKNOWN: manifest unknown'
   test_dir: []
+  type: loadtest
+- caused_by: quay.io
+  id: couldnt_get_task_via_bundle_resolver_because_task_bundle_image_is_not_present_on_quay_io_manifest_unknown
+  note: ''
+  reason: Couldnt get task via bundle resolver because task bundle image is not present on quay.io (manifest unknown error)
+  regexp: 'Build Pipeline Run failed run: PipelineRun for component [^ ]+ in namespace [^ ]+ failed: .* Reason:CouldntGetTask Message:Pipeline [^ ]+ can''t be Run; it contains Tasks that don''t exist: Couldn''t retrieve Task [^:]+: error requesting remote resource: error getting .bundleresolver. [^ ]+: cannot retrieve the oci image: GET https://quay\.io/[^ ]+: MANIFEST_UNKNOWN: manifest unknown'
+  test_dir:
+  - run-stone-stg-rh01-2026_12_10T18_09_04_121000000_00_00
   type: loadtest
 - caused_by: pipelines-controller
   id: couldnt_get_task_via_bundles_resolver_because_can_not_validate_referenced_object
@@ -1092,6 +1148,14 @@
   test_dir:
   - run-probe-stone-prod-p02-container-single-arch-20261110T020532Z
   type: loadtest
+- caused_by: task
+  id: crypto_scanner_task_failed_because_step_rh_crypto_scanner_was_terminated_with_sigterm_exit_code_143
+  note: ''
+  reason: Crypto scanner task failed because step-rh-crypto-scanner was terminated with SIGTERM (exit code 143)
+  regexp: '.message.: ...step-rh-crypto-scanner.. exited with code 143: Error., .reason.: .StepFailed.'
+  test_dir:
+  - run-stone-stg-rh01-2026_12_09T10_09_02_881000000_00_00
+  type: condition
 - caused_by: src.fedoraproject.org
   id: curl_failed_to_download_file_because_src_fedoraproject_org_returned_503
   note: ''
@@ -1463,6 +1527,15 @@
   test_dir:
   - run-lightwell-dev-2026_08_19T05_47_23_178000000_00_00
   type: loadtest
+- caused_by: quay.io
+  id: failed_to_build_image_index_because_fetch_of_an_image_config_blob_from_quay_io_cdn_timed_out_on_tls_handshake
+  note: ''
+  reason: Failed to build image index because fetch of an image config blob from quay.io CDN timed out on TLS handshake
+  regexp: 'Error: reading info about config blob from .{0,2}docker://quay\.io/[^ ]+: Get .{0,2}https://cdn[0-9]+\.quay\.io/.*net/http: TLS handshake timeout.*buildah manifest add failed: exit status 125.*failed to build image index.*Failed to build image index'
+  test_dir:
+  - failed-run-probe-stone-stg-rh01-container-single-arch-20261207T160430Z
+  - run-kflux-prd-rh03-2026_12_09T18_45_02_425000000_00_00
+  type: logs
 - caused_by: task
   id: failed_to_compile_with_clang
   note: ''
@@ -2236,6 +2309,15 @@
   regexp: 'Error allocating host: no hosts configured'
   test_dir:
   - run-lightwell-dev-2026_08_14T14_31_21_549000000_00_00
+  type: logs
+- caused_by: MPC
+  id: mpc_remote_build_died_silently_after_pulling_the_builder_image_indicating_the_ssh_connection_to_the_mpc_build_vm_was_lost
+  note: 'MPC attribution: exit code 255 is the ssh client exit code and the step-build pod log shows a remote MPC build (Build via ssh) that ends right after pulling the konflux-build-cli builder image (optionally right after the CA trust update), so no explicit error text exists in the log.'
+  reason: MPC remote build died silently after pulling the builder image, indicating the SSH connection to the MPC build VM was lost
+  regexp: 'Prepare connection.*Build via ssh.*Writing manifest to image destination( ?\[[^]]+\] Using mounted CA bundle: [^ ]+ [^ ]+ -> [^ ]+ ?\[[^]]+\] Update CA trust)?[ ]*$'
+  test_dir:
+  - run-kflux-lw-p01-2026_12_07T21_31_02_270000000_00_00
+  - run-kflux-lw-p01-2026_12_08T00_31_02_283000000_00_00
   type: logs
 - caused_by: MPC
   id: mpc_remote_build_failed_because_network_connection_lost_during_rsync_back
@@ -3161,6 +3243,15 @@
   test_dir:
   - run-stone-prod-p02-2026_05_04T09_00_14_137000000_00_00
   type: loadtest
+- caused_by: release-controller
+  id: release_plan_failed_creation_because_the_release_service_validation_webhook_did_not_respond_in_time_context_deadline_exceeded
+  note: ''
+  reason: Release Plan failed creation because the release-service validation webhook did not respond in time (context deadline exceeded)
+  regexp: 'Release Plan failed creation: unable to create the releasePlan [^ ]+ in [^ ]+: Internal error occurred: failed calling webhook .vreleaseplan\.kb\.io.: failed to call webhook: Post .https://release-service-webhook-service\.release-service\.svc:443/validate-appstudio-redhat-com-v1alpha1-releaseplan\?timeout=10s.: context deadline exceeded'
+  test_dir:
+  - run-kflux-stg-p02-2026_12_10T23_33_02_788000000_00_00
+  - failed-run-probe-kflux-stg-p02-container-multi-arch-20261209T052151Z
+  type: loadtest
 - caused_by: quay.io
   id: remote_build_image_pull_failed_because_quay_io_blob_download_returned_unexpected_eof
   note: ''
@@ -3377,6 +3468,14 @@
   reason: Repo forking failed because import failed
   regexp: 'Repo forking failed: Error waiting for project [^ ]+ .ID: [0-9]+. fork to complete: Forking of project [^ ]+ .ID: [0-9]+. failed with import status: failed'
   test_dir: []
+  type: loadtest
+- caused_by: gitlab.cee.redhat.com
+  id: repo_forking_failed_because_project_could_not_be_deleted_on_gitlab_400_project_could_not_be_updated
+  note: ''
+  reason: Repo forking failed because project could not be deleted on GitLab (400 Project could not be updated)
+  regexp: 'Repo forking failed: error deleting project [^ ]+: DELETE https://gitlab\.cee\.redhat\.com/api/v4/projects/[^ ]+: 400 .message: Project could not be updated'
+  test_dir:
+  - run-probe-stone-prod-p02-container-multi-arch-20261210T111342Z
   type: loadtest
 - caused_by: test
   id: repo_forking_failed_due_to_401_requires_authentication_from_github
@@ -3718,6 +3817,14 @@
   - run-kflux-prd-rh03-2026_03_03T18_45_24_066000000_00_00
   type: loadtest
 - caused_by: gitlab.cee.redhat.com
+  id: repo_templating_workflow_component_cleanup_failed_because_gitlab_could_not_be_reached_during_pac_update_internal_api_unreachable
+  note: ''
+  reason: Repo-templating workflow component cleanup failed because GitLab could not be reached during PaC update (Internal API unreachable)
+  regexp: 'Repo-templating workflow component cleanup failed: error templating PaC files: failed to update file [^ ]+ in repo [^ ]+ revision [^ ]+: failed to update/create file: PUT https://gitlab\.cee\.redhat\.com/api/v4/projects/[^ ]+/repository/files/[^ ]+: 400 .message: Internal API unreachable'
+  test_dir:
+  - run-probe-stone-prod-p02-container-single-arch-20261207T160500Z
+  type: loadtest
+- caused_by: gitlab.cee.redhat.com
   id: repo_templating_workflow_component_cleanup_failed_because_gitlab_internal_api_was_unreachable_on_pre_receive_hook_during_pac_update
   note: ''
   reason: Repo-templating workflow component cleanup failed because GitLab internal API was unreachable on pre_receive hook during PaC update
@@ -3740,6 +3847,14 @@
   regexp: 'Repo-templating workflow component cleanup failed: error templating PaC files: failed to update file [^ ]+ in repo [^ ]+ revision [^ ]+: failed to update/create file: PUT https://gitlab\.cee\.redhat\.com/api/v4/projects/[^ ]+/repository/files/[^ ]+: 400 .message: .*Internal API error \(502\)\.'
   test_dir:
   - failed-run-probe-stone-stage-p01-rpm-20261121T164126Z
+  type: loadtest
+- caused_by: github.com
+  id: repo_templating_workflow_failed_to_list_file_contents_because_dns_resolution_of_api_github_com_timed_out
+  note: ''
+  reason: Repo-templating workflow failed to list file contents because DNS resolution of api.github.com timed out
+  regexp: 'Repo-templating workflow component cleanup failed: error templating PaC files: failed to get file [^ ]+ from repo [^ ]+ revision [^ ]+: error when listing file contents: Get .https://api\.github\.com/[^ ]+: dial tcp: lookup api\.github\.com on [0-9.]+:53: read udp [0-9.:]+->[0-9.:]+:53: i/o timeout'
+  test_dir:
+  - run-stone-prod-p01-2026_12_08T21_17_02_668000000_00_00
   type: loadtest
 - caused_by: github.com
   id: repo_templating_workflow_failed_to_update_a_file_on_github_because_409_repository_rule_validation_timed_out
@@ -3979,6 +4094,22 @@
   test_dir: []
   type: logs
 - caused_by: registry.access.redhat.com
+  id: script_mock_hermetic_repo_failed_because_it_could_not_download_the_image_manifest_from_registry_access_redhat_com_due_to_i_o_timeout
+  note: ''
+  reason: Script mock-hermetic-repo failed because it could not download the image manifest from registry.access.redhat.com due to i/o timeout
+  regexp: 'Get .https://registry\.access\.redhat\.com/v2/[^ ]+/manifests/sha256:[a-f0-9]+.: dial tcp [0-9.]+:443: i/o timeout.*mock-hermetic-repo'
+  test_dir:
+  - run-kflux-rhel-p01-2026_12_10T00_39_08_049000000_00_00
+  type: logs
+- caused_by: registry.access.redhat.com
+  id: script_mock_hermetic_repo_failed_because_it_could_not_ping_registry_access_redhat_com_due_to_i_o_timeout
+  note: ''
+  reason: Script mock-hermetic-repo failed because it could not ping registry.access.redhat.com due to i/o timeout
+  regexp: 'pinging container registry registry\.access\.redhat\.com: Get .https://registry\.access\.redhat\.com/v2/.: dial tcp [0-9.]+:443: i/o timeout.*mock-hermetic-repo'
+  test_dir:
+  - run-stone-prod-p02-2026_12_10T18_20_02_915000000_00_00
+  type: logs
+- caused_by: registry.access.redhat.com
   id: script_mock_hermetic_repo_failed_because_pull_from_registry_access_redhat_com_failed
   note: ''
   reason: Script mock-hermetic-repo failed because pull from registry.access.redhat.com failed
@@ -4014,6 +4145,14 @@
   regexp: 'Error copying ref "docker://registry\.access\.redhat\.com/[^"]+": reading signatures: reading signature from https://access\.redhat\.com/webassets/docker/content/sigstore/[^ ]+: received unexpected HTTP status: 500 Internal Server Error'
   test_dir:
   - run-kflux-rhel-p01-2026_08_09T10_39_18_545000000_00_00
+  type: logs
+- caused_by: registry.access.redhat.com
+  id: script_mock_hermetic_repo_failed_because_skopeo_sync_could_not_read_container_signature_from_access_redhat_com_sigstore_due_to_i_o_timeout
+  note: ''
+  reason: Script mock-hermetic-repo failed because skopeo sync could not read container signature from access.redhat.com sigstore due to i/o timeout
+  regexp: 'reading signatures: Get .https://access\.redhat\.com/webassets/docker/content/sigstore/[^ ]+/signature-1.: dial tcp [0-9.]+:443: i/o timeout.*mock-hermetic-repo'
+  test_dir:
+  - run-kflux-rhel-p01-2026_12_09T23_39_02_409000000_00_00
   type: logs
 - caused_by: registry.access.redhat.com
   id: script_mock_hermetic_repo_failed_because_skopeo_sync_from_registry_access_redhat_com_returned_unauthorized
@@ -4365,6 +4504,14 @@
   test_dir:
   - run-stone-prd-rh01-2026_11_12T09_01_02_704000000_00_00
   type: condition
+- caused_by: openshift-pipelines
+  id: taskrun_sidecar_stop_failed_because_tekton_pipelines_controller_is_forbidden_to_get_pods_in_the_tenant_namespace
+  note: ''
+  reason: TaskRun sidecar stop failed because tekton-pipelines-controller is forbidden to get pods in the tenant namespace
+  regexp: '.message.: .error getting Pod [^ ]+ when stopping sidecars: pods [^ ]+ is forbidden: User .{0,2}system:serviceaccount:openshift-pipelines:tekton-pipelines-controller.{0,2} cannot get resource .{0,2}pods.{0,2} in API group .{0,4} in the namespace .{0,2}[a-z0-9-]+.{0,3}, .reason.: .TaskRunStopSidecarFailed.'
+  test_dir:
+  - run-kflux-rhel-p01-2026_12_11T10_11_03_059000000_00_00
+  type: condition
 - caused_by: pipelines-controller
   id: taskrun_was_cancelled_as_its_pipelinerun_timeouted
   note: ''
@@ -4545,6 +4692,14 @@
   test_dir:
   - run-stone-stg-rh01-2026_01_07T21_09_17_455000000_00_00
   type: loadtest
+- caused_by: quay.io
+  id: trusted_artifact_could_not_be_used_because_its_download_from_quay_io_was_corrupted_unexpected_eof_in_the_archive
+  note: ''
+  reason: Trusted artifact could not be used because its download from quay.io was corrupted (unexpected EOF in the archive)
+  regexp: 'Using token for quay\.io/[^ ]+ Error: unexpected EOF\s+gzip: stdin: unexpected end of file\s+tar: Unexpected EOF in archive\s+tar: Unexpected EOF in archive\s+tar: Error is not recoverable: exiting now\s+Command exited with non-zero status 2'
+  test_dir:
+  - run-kflux-fedora-01-2026_12_09T22_11_10_506000000_00_00
+  type: logs
 - caused_by: quay.io
   id: trusted_artifact_download_from_quay_io_cdn_terminated_with_eof_causing_tar_extraction_failure
   note: ''
