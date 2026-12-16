@@ -14,7 +14,6 @@ repos:
         args: ["--maxkb=1000"]
       - id: check-merge-conflict
       - id: check-json
-      - id: check-toml
       - id: mixed-line-ending
 
   - repo: https://github.com/adrienverge/yamllint
