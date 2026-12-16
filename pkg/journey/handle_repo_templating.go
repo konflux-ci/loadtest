@@ -250,20 +250,34 @@ func doHarmlessCommit(f *framework.Framework, repoUrl, repoRevision string) (str
 	}
 
 	if strings.Contains(repoUrl, "gitlab.") {
+		repoId := repoOrgName + "/" + repoName
 		// For gitlab, we can get file content. If it fails, we assume it doesn't exist.
-		// The UpdateFile API for gitlab creates the file if it doesn't exist.
-		existingContent, err := f.AsKubeAdmin.CommonController.Gitlab.GetFile(repoOrgName+"/"+repoName, fileName, repoRevision)
+		fileExists := true
+		existingContent, err := f.AsKubeAdmin.CommonController.Gitlab.GetFile(repoId, fileName, repoRevision)
 		if err != nil {
 			logging.Logger.Debug("Failed to get file %s from repo %s, assuming it does not exist: %v", fileName, repoUrl, err)
-			fileContent = ""
-		} else {
-			fileContent = existingContent
+			fileExists = false
+			existingContent = ""
 		}
-		fileContent += fmt.Sprintf("\n# %s", time.Now().String())
+		fileContent = existingContent + fmt.Sprintf("\n# %s", time.Now().String())
 
-		commitSha, err = f.AsKubeAdmin.CommonController.Gitlab.UpdateFile(repoOrgName+"/"+repoName, fileName, fileContent, repoRevision)
-		if err != nil {
-			return "", fmt.Errorf("failed to update file %s in repo %s revision %s: %v", fileName, repoOrgName+"/"+repoName, repoRevision, err)
+		if fileExists {
+			// The UpdateFile API only works for existing files.
+			commitSha, err = f.AsKubeAdmin.CommonController.Gitlab.UpdateFile(repoId, fileName, fileContent, repoRevision)
+			if err != nil {
+				return "", fmt.Errorf("failed to update file %s in repo %s revision %s: %v", fileName, repoId, repoRevision, err)
+			}
+		} else {
+			// CreateFile does not return the commit SHA, so fetch it via file metadata.
+			_, err = f.AsKubeAdmin.CommonController.Gitlab.CreateFile(repoId, fileName, fileContent, repoRevision)
+			if err != nil {
+				return "", fmt.Errorf("failed to create file %s in repo %s revision %s: %v", fileName, repoId, repoRevision, err)
+			}
+			metadata, err := f.AsKubeAdmin.CommonController.Gitlab.GetFileMetaData(repoId, fileName, repoRevision)
+			if err != nil {
+				return "", fmt.Errorf("failed to get commit SHA of created file %s in repo %s revision %s: %v", fileName, repoId, repoRevision, err)
+			}
+			commitSha = metadata.CommitID
 		}
 	} else {
 		// For github, we need to get SHA if file exists. The github client defaults to the
