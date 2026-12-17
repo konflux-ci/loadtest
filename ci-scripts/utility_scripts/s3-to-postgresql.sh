@@ -5,7 +5,7 @@
 # Requires: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, POSTGRESQL_PASS,
 #           SCHEMA_FILE, jq, (WORKDIR_ROOT optional, defaults to /home/jenkins/workspace)
 #
-# Artifacts are extracted to ${WORKDIR_ROOT}/ARTIFACTS/StoneSoupLoadTestFromS3_probe_<cluster>_<type>/<rundir>/
+# Artifacts are extracted to ${WORKDIR_ROOT}/ARTIFACTS/StoneSoupLoadTestFromS3_<source>_<cluster>_<type>/<rundir>/
 # so workdir-exporter serves them for investigate.py (KONFLUX-16245). WORKDIR_ROOT must be
 # the directory the exporter serves at /workspace — the probe Jenkins jobs hardcode
 # /home/jenkins/workspace/ARTIFACTS/... and investigate.py builds URLs from the last path
@@ -20,8 +20,10 @@
 # KONFLUX-16773: after successful ingest (or already-in-Postgres), move the object from
 # run-probe/... to downloaded/run-probe/... (full key under downloaded/) so canary
 # artifacts remain for ≥7d triage while the hourly list of run-probe/ stays small.
+# KONFLUX-17109: also ingest run-simple/... objects and publish run dirs without
+# leading passed-/failed- outcome prefixes so ARTIFACTS sorting stays uniform.
 # Permanent skips (no load-test.json / unexpected .name) still delete. Failed ingests
-# leave the object in run-probe/ for the next hourly run. Bucket lifecycle still
+# leave the object in its inbox prefix for the next hourly run. Bucket lifecycle still
 # expires leftovers (~30d).
 
 # wait -n (worker throttling) needs bash >= 4.3
@@ -32,7 +34,7 @@ fi
 
 # --- Constants: inbox/archive prefixes, Horreum test id, path to s3-artifacts.py ---
 S3_BUCKET="konflux-perfscale-artifacts"
-S3_PREFIX="run-probe/"
+S3_INBOX_PREFIXES=("run-probe/" "run-simple/")
 S3_DOWNLOADED_PREFIX="downloaded/"
 HORREUM_TEST_ID=372
 MAX_PARALLEL=16
@@ -62,6 +64,16 @@ s3_tools() {
     "${S3_ARTIFACTS}" "$@"
 }
 
+is_inbox_key() {
+    local key="$1" prefix
+    for prefix in "${S3_INBOX_PREFIXES[@]}"; do
+        if [[ "${key}" == "${prefix}"* ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Log a line with the calling worker's PID. BASHPID, not $$ — $$ is always the
 # top-level script PID, BASHPID is the background subshell's own PID.
 plog() {
@@ -75,13 +87,14 @@ s3_delete() {
     s3_tools delete --bucket "${S3_BUCKET}" --remote "${key}"
 }
 
-# Archive an ingested object under downloaded/ (KONFLUX-16773). Keep the full key so
-# consumers see the same path with only a downloaded/ prefix:
-# run-probe/<cluster>/<type>/<file> → downloaded/run-probe/<cluster>/<type>/<file>.
+# Archive an ingested object under downloaded/. Keep the full key so consumers see
+# the same path with only a downloaded/ prefix:
+# run-probe/<cluster>/<type>/<file>   → downloaded/run-probe/<cluster>/<type>/<file>
+# run-simple/<cluster>/<type>/<file>  → downloaded/run-simple/<cluster>/<type>/<file>
 s3_move_to_downloaded() {
     local key="$1" dest
-    if [[ "${key}" != "${S3_PREFIX}"* ]]; then
-        plog "ERROR: cannot archive key outside ${S3_PREFIX}: ${key}"
+    if ! is_inbox_key "${key}"; then
+        plog "ERROR: cannot archive key outside inbox prefixes (${S3_INBOX_PREFIXES[*]}): ${key}"
         return 1
     fi
     dest="${S3_DOWNLOADED_PREFIX}${key}"
@@ -98,7 +111,7 @@ trap 'rm -rf "${tmpdir}"' EXIT
 # Ingest one S3 tarball: download -> extract -> enrich -> labels -> PostgreSQL -> move to downloaded/.
 # Runs as a background worker; per-job state lives in its own mktemp dir under
 # ${tmpdir} (reaped by the EXIT trap). Returns non-zero on failure — the failed S3
-# object is deliberately left in run-probe/ for the next run.
+# object is deliberately left in its inbox prefix for the next run.
 process_key() {
     local key="$1"
     local work
@@ -106,21 +119,37 @@ process_key() {
 
     plog "Working on ${key}"
 
-    # Derive job name and run dir from the S3 key: run-probe/<cluster>/<type>/<file>.tar.gz
+    # Derive job name and run dir from the S3 key:
+    #   run-probe/<cluster>/<type>/<file>.tar.gz
+    #   run-simple/<cluster>/<type>/<file>.tar.gz
     # Components become directory names that get rm -rf'ed, so each must be a plain name —
     # this rejects empty, ".", ".." and any other path tricks (KONFLUX-16245 review).
     local name_re='^[A-Za-z0-9][A-Za-z0-9._-]*$'
-    local rel cluster rtype rest
-    rel="${key#"${S3_PREFIX}"}"
+    local prefix rel source_kind cluster rtype rest
+    for prefix in "${S3_INBOX_PREFIXES[@]}"; do
+        if [[ "${key}" == "${prefix}"* ]]; then
+            rel="${key#"${prefix}"}"
+            source_kind="${prefix%/}"
+            source_kind="${source_kind#run-}"
+            break
+        fi
+    done
+    if [[ -z "${rel:-}" || -z "${source_kind:-}" ]]; then
+        plog "ERROR: unexpected S3 key prefix: ${key}"
+        return 1
+    fi
     IFS='/' read -r cluster rtype rest <<<"${rel}"
     if [[ -z "${rest}" || "${rest}" == */* || "${rest}" != *.tar.gz ||
-          ! "${cluster}" =~ ${name_re} || ! "${rtype}" =~ ${name_re} || ! "${rest}" =~ ${name_re} ]]; then
+          ! "${source_kind}" =~ ${name_re} || ! "${cluster}" =~ ${name_re} ||
+          ! "${rtype}" =~ ${name_re} || ! "${rest}" =~ ${name_re} ]]; then
         plog "ERROR: unexpected S3 key layout: ${key}"
         return 1
     fi
     local job_name rundir dest_dir
-    job_name="StoneSoupLoadTestFromS3_probe_${cluster}_${rtype}"
+    job_name="StoneSoupLoadTestFromS3_${source_kind}_${cluster}_${rtype}"
     rundir="${rest%.tar.gz}"
+    rundir="${rundir#failed-}"
+    rundir="${rundir#passed-}"
     dest_dir="${WORKDIR_ROOT}/ARTIFACTS/${job_name}/${rundir}"
 
     # Download tarball and extract it into a staging dir first; the published dir is
@@ -227,24 +256,29 @@ process_key() {
 }
 
 # Prioritize newest uploads across all clusters/scenarios; preserve S3 helper order.
-# Only run-probe/ is listed (inbox). Older unprocessed objects not reached before
-# bucket lifecycle expiry may remain un-ingested.
+# List each inbox prefix explicitly so downloaded/... archive keys are never scanned.
+# Older unprocessed objects not reached before bucket lifecycle expiry may remain un-ingested.
 # List failure (auth/network) must abort — an empty result only means "nothing to do".
 echo "$( date --utc -Ins ) Listing tarball(s)"
-list_out=$(s3_tools list --bucket "${S3_BUCKET}" --prefix "${S3_PREFIX}" --newest-first) \
-    || { echo "$( date --utc -Ins ) ERROR: failed to list s3://${S3_BUCKET}/${S3_PREFIX}"; exit 1; }
-mapfile -t KEYS < <(printf '%s\n' "${list_out}" | grep '\.tar\.gz$' || true)
+KEYS=()
+for prefix in "${S3_INBOX_PREFIXES[@]}"; do
+    list_out=$(s3_tools list --bucket "${S3_BUCKET}" --prefix "${prefix}" --newest-first) \
+        || { echo "$( date --utc -Ins ) ERROR: failed to list s3://${S3_BUCKET}/${prefix}"; exit 1; }
+    while IFS= read -r key; do
+        [[ -n "${key}" ]] && KEYS+=("${key}")
+    done < <(printf '%s\n' "${list_out}" | grep '\.tar\.gz$' || true)
+done
 
 # Empty bucket / no tarballs → success (nothing to do this hour).
 if [[ ${#KEYS[@]} -eq 0 || -z "${KEYS[0]:-}" ]]; then
-    echo "$( date --utc -Ins ) No .tar.gz objects under s3://${S3_BUCKET}/${S3_PREFIX}"
+    echo "$( date --utc -Ins ) No .tar.gz objects under s3://${S3_BUCKET}/{run-probe,run-simple}/"
     exit 0
 fi
 
 echo "$( date --utc -Ins ) Found ${#KEYS[@]} tarball(s)"
 
 # Dispatch workers, at most MAX_PARALLEL running at once. A failing worker returns
-# non-zero and leaves its S3 object in run-probe/ for the next run; the rest still process.
+# non-zero and leaves its S3 object in its inbox prefix for the next run; the rest still process.
 fail=0
 for key in "${KEYS[@]}"; do
     process_key "${key}" &
@@ -255,7 +289,7 @@ for key in "${KEYS[@]}"; do
 done
 wait || fail=1
 if (( fail )); then
-    echo "$( date --utc -Ins ) ERROR: one or more ingests failed; their S3 objects remain in ${S3_PREFIX} for the next run"
+    echo "$( date --utc -Ins ) ERROR: one or more ingests failed; their S3 objects remain in their inbox prefix for the next run"
     exit 1
 fi
 
