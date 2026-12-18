@@ -166,9 +166,10 @@
   id: build_failed_because_konflux_build_cli_prefetch_cachi2_crashed_with_a_deadlock_while_processing_base_image_layers
   note: ''
   reason: Build failed because konflux-build-cli prefetch (cachi2) crashed with a deadlock while processing base image layers
-  regexp: 'fatal error: all goroutines are asleep - deadlock!.*pgzip.*tar-split.*cachi2/output/deps/gomod'
+  regexp: 'fatal error: all goroutines are asleep - deadlock!.*pgzip.*tar-split.*(cachi2|prefetch)/output/deps/gomod'
   test_dir:
   - run-kflux-rhel-p01-2026_12_08T00_45_03_289000000_00_00
+  - run-probe-kflux-rhel-p01-container-multi-arch-20261218T023411Z
   type: logs
 - caused_by: test
   id: build_failed_because_ssh_secret_provisioning_failed
@@ -723,6 +724,14 @@
   - run-kflux-lw-p01-2026_11_01T17_37_05_172000000_00_00
   type: loadtest
 - caused_by: cluster
+  id: component_creation_failed_because_cluster_api_server_dns_lookup_returned_no_such_host
+  note: ''
+  reason: Component creation failed because cluster API server DNS lookup returned no such host
+  regexp: 'Component failed creation: unable to create the Component [^ ]+: failed to get server groups: Get .https://api\.[^ ]+/api.: dial tcp: lookup [^ ]+ on [0-9.]+:53: no such host'
+  test_dir:
+  - run-probe-kflux-fedora-01-container-single-arch-20261217T100231Z
+  type: loadtest
+- caused_by: cluster
   id: component_creation_failed_because_cluster_api_server_dns_lookup_was_refused
   note: ''
   reason: Component creation failed because cluster API server DNS lookup was refused
@@ -1054,9 +1063,10 @@
   id: couldnt_get_task_via_git_resolver_because_resolution_took_longer_than_global_timeout
   note: ''
   reason: Couldnt get task via git resolver because resolution took longer than global timeout
-  regexp: 'Release pipeline run failed: PipelineRun [^ ]+ in namespace [^ ]+ failed: .* Reason:CouldntGetTask Message:Pipeline [^ ]+ can.t be Run; it contains Tasks that don.t exist: Couldn.t retrieve Task .resolver type git.*: error requesting remote resource: resolution took longer than global timeout of .*'
+  regexp: 'Release pipeline run failed: PipelineRun [^ ]+ in namespace [^ ]+ failed: .* Reason:CouldntGetTask Message:Pipeline [^ ]+ can.t be Run; it contains Tasks that don.t exist: Couldn.t retrieve Task .*resolver type git.*: error requesting remote resource: resolution took longer than global timeout of .*'
   test_dir:
   - run-kflux-prd-rh03-2026_09_18T12_48_02_839000000_00_00
+  - run-probe-kflux-fedora-01-container-multi-arch-20261217T100134Z
   type: loadtest
 - caused_by: gitlab.cee.redhat.com
   id: couldnt_get_task_via_git_resolver_from_gitlab_cee_due_to_429
@@ -3210,6 +3220,14 @@
   regexp: 'Release Plan Admission failed creation: unable to create the releasePlanAdmission [^ ]+ in [^ ]+: failed to get server groups: the server has asked for the client to provide credentials'
   test_dir:
   - run-stone-stage-p01-2026_06_22T14_11_36_479000000_00_00
+  type: loadtest
+- caused_by: cluster
+  id: release_plan_admission_creation_failed_because_etcd_request_timed_out
+  note: ''
+  reason: Release Plan Admission creation failed because etcd request timed out
+  regexp: 'Release Plan Admission failed creation: unable to delete the releasePlanAdmission [^ ]+ in [^ ]+: etcdserver: request timed out'
+  test_dir:
+  - run-stone-prod-p02-2026_12_18T06_40_02_747000000_00_00
   type: loadtest
 - caused_by: release-controller
   id: release_plan_admission_creation_failed_because_releaseplanadmission_already_exists
