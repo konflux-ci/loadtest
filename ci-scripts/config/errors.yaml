@@ -912,6 +912,22 @@
   regexp: 'make: \*\*\* \[Makefile:137: [^ ]+\] Error 1 subprocess exited with status 2'
   test_dir: []
   type: logs
+- caused_by: github.com
+  id: couldn_t_get_task_or_pipeline_via_git_resolver_because_github_com_connection_was_refused
+  note: ''
+  reason: Couldn't get task or pipeline via git resolver because github.com connection was refused
+  regexp: '(Test|Build) Pipeline Run failed run:.*Reason:CouldntGet(Task|Pipeline).*error getting .Git..*fatal: unable to access .https://github\.com/.*Failed to connect to github\.com port 443'
+  test_dir:
+  - run-stone-prd-rh01-2026_12_18T19_44_02_250000000_00_00
+  type: loadtest
+- caused_by: github.com
+  id: couldn_t_get_task_or_pipeline_via_git_resolver_because_github_com_resolution_took_longer_than_global_timeout
+  note: ''
+  reason: Couldn't get task or pipeline via git resolver because github.com resolution took longer than global timeout
+  regexp: (Test|Build) Pipeline Run failed run:.*Reason:CouldntGet(Task|Pipeline).*resolver type git.*url = https://github\.com/.*resolution took longer than global timeout of
+  test_dir:
+  - run-stone-prd-rh01-2026_12_19T00_44_03_041000000_00_00
+  type: loadtest
 - caused_by: cluster
   id: couldnt_get_pipeline_because_etcd_timeouted
   note: ''
@@ -1922,6 +1938,14 @@
   regexp: '\[stderr\].*remote: Retry later.*fatal: unable to access .https://gitlab\.cee\.redhat\.com/[^ ]+.: The requested URL returned error: 429.*logger=GitCli.*level=fatal msg=.git fetch .*: exit status 128'
   test_dir:
   - run-probe-stone-prod-p02-container-multi-arch-20261215T162236Z
+  type: logs
+- caused_by: github.com
+  id: git_clone_task_failed_to_fetch_repository_from_github_com_because_connection_failed
+  note: ''
+  reason: git-clone task failed to fetch repository from github.com because connection failed
+  regexp: 'fatal: unable to access .https://github\.com/[^ ]+.: (Failed to connect to github\.com port 443|Connection timed out after [0-9]+ milliseconds)'
+  test_dir:
+  - run-probe-kflux-fedora-01-container-single-arch-20261218T200225Z
   type: logs
 - caused_by: gitlab.cee.redhat.com
   id: git_failed_to_clone_submodule_because_gitlab_cee_giving_429
@@ -2988,6 +3012,14 @@
   test_dir:
   - run-kflux-fedora-01-2026_08_20T23_11_03_453000000_00_00
   type: logs
+- caused_by: cluster
+  id: probe_failed_to_configure_pipeline_imagepullsecrets_or_collect_pod_logs_because_serviceaccount_loadtest_is_missing_rbac_permissions_in_the_tenant_namespace
+  note: ''
+  reason: Probe failed to configure pipeline imagePullSecrets or collect pod logs because serviceaccount-loadtest is missing RBAC permissions in the tenant namespace
+  regexp: 'Failed to (configure pipeline imagePullSecrets|collect pod logs):.*is forbidden: User .system:serviceaccount:[^ ]+.:serviceaccount-loadtest. cannot (get|list) resource'
+  test_dir:
+  - run-probe-stone-prod-p02-rpm-20261218T184645Z
+  type: loadtest
 - caused_by: src.fedoraproject.org
   id: process_sources_download_step_failed_because_src_fedoraproject_org_repeatedly_returned_502
   note: ''
@@ -3734,6 +3766,14 @@
   test_dir:
   - run-probe-stone-stage-p01-container-single-arch-20261110T113224Z
   type: loadtest
+- caused_by: gitlab.cee.redhat.com
+  id: repo_templating_failed_to_update_pac_files_because_gitlab_cee_was_in_read_only_maintenance_mode
+  note: ''
+  reason: Repo templating failed to update PaC files because GitLab CEE was in read-only maintenance mode
+  regexp: 'Repo-templating workflow component cleanup failed:.*PUT https://gitlab\.cee\.redhat\.com/api/[^ ]+: 400 .message: Git push is not allowed because this GitLab instance is currently in .read-only. maintenance mode.'
+  test_dir:
+  - failed-run-probe-stone-stage-p01-rpm-20261219T064137Z
+  type: loadtest
 - caused_by: github.com
   id: repo_templating_failed_when_merging_pr_on_api_github_com_because_500_error
   note: Merging failed on GitHub side with 500
@@ -4008,6 +4048,14 @@
   reason: 'RPM build failed: bool cannot be defined via typedef'
   regexp: 'error: .bool. cannot be defined via .typedef..*error: Bad exit status from /var/tmp/rpm-tmp..* ..build.'
   test_dir: []
+  type: logs
+- caused_by: task
+  id: rpm_build_mock_config_preparation_failed_because_konflux_select_koji_target_tool_is_missing_in_the_script_environment_image
+  note: ''
+  reason: RPM build mock config preparation failed because konflux-select-koji-target tool is missing in the script environment image
+  regexp: '/usr/bin/konflux-select-koji-target: No such file or directory'
+  test_dir:
+  - run-kflux-fedora-01-2026_12_19T13_11_03_133000000_00_00
   type: logs
 - caused_by: MPC
   id: rpm_build_on_mpc_remote_vm_failed_to_connect_to_the_build_vm_because_there_was_no_route_to_host
@@ -4609,6 +4657,14 @@
   regexp: 'the step .[^ ]+. in TaskRun .[^ ]+. failed to start\. The pod errored with the message: ..stream terminated by RST_STREAM with error code: CANCEL\..*reason.: .PodCreationFailed.'
   test_dir:
   - failed-run-probe-stone-stg-rh01-container-multi-arch-20261212T043737Z
+  type: condition
+- caused_by: github.com
+  id: taskrun_step_ref_resolution_failed_because_connection_to_github_com_was_refused_while_cloning_release_service_catalog
+  note: ''
+  reason: TaskRun step ref resolution failed because connection to github.com was refused while cloning release-service-catalog
+  regexp: 'failed to resolve step ref for step .[^ ]+. .index [0-9]+.: error requesting remote resource: error getting ..Git..*fatal: unable to access .https://github\.com/[^ ]+.: Failed to connect to github\.com port 443'
+  test_dir:
+  - failed-run-probe-stone-stage-p01-container-single-arch-20261218T200712Z
   type: condition
 - caused_by: pipelines-controller
   id: taskrun_was_cancelled_as_its_pipelinerun_timeouted
