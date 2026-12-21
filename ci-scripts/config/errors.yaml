@@ -699,6 +699,14 @@
   test_dir:
   - run-stone-prod-p02-2026_08_27T14_55_02_949000000_00_00
   type: logs
+- caused_by: gitlab.cee.redhat.com
+  id: clone_repository_task_git_fetch_failed_because_gitlab_cee_returned_502_bad_gateway
+  note: ''
+  reason: Clone repository task git fetch failed because GitLab CEE returned 502 Bad Gateway
+  regexp: 'https://gitlab\.cee\.redhat\.com/[^ ]+.*The requested URL returned error: 502.*git fetch --recurse-submodules=yes --depth=1 origin --update-head-ok --force [a-f0-9]+: exit status 128'
+  test_dir:
+  - run-stone-prod-p01-2026_12_21T06_17_02_720000000_00_00
+  type: logs
 - caused_by: cluster
   id: collect_signing_params_failed_because_configmap_cluster_config_could_not_be_retrieved_from_api_server
   note: ''
@@ -1165,6 +1173,14 @@
   regexp: 'Creation time check failed for IR and PR: failed to get PR [0-9]+: GET https://api\.github\.com/repos/[^ ]+/pulls/[0-9]+: 422 The request could not be processed because too many files changed'
   test_dir:
   - run-stone-stg-rh01-2026_12_02T12_09_02_270000000_00_00
+  type: loadtest
+- caused_by: github.com
+  id: creation_time_check_failed_because_github_api_returned_503
+  note: ''
+  reason: Creation time check failed because GitHub API returned 503
+  regexp: 'Creation time check failed for IR and PR: failed to get PR [0-9]+: GET https://api\.github\.com/repos/[^ ]+/pulls/[0-9]+: 503'
+  test_dir:
+  - failed-run-probe-stone-stg-rh01-container-multi-arch-20261220T112218Z
   type: loadtest
 - caused_by: test
   id: creation_time_check_failed_because_github_returned_401_bad_credentials
@@ -3857,6 +3873,14 @@
   regexp: 'Repo-templating workflow component cleanup failed: error templating PaC files: failed to update file .* revision main: failed to update/create file: PUT https://gitlab\.cee\.redhat\.com/api/v4/projects/[^ ]+: 403 .message: 403 Forbidden - Your account has been blocked\.'
   test_dir:
   - run-kflux-rhel-p01-2026_08_17T12_45_19_566000000_00_00
+  type: loadtest
+- caused_by: gitlab.cee.redhat.com
+  id: repo_templating_pac_file_update_failed_because_gitlab_cee_returned_502_internal_api_error
+  note: ''
+  reason: Repo templating PaC file update failed because GitLab CEE returned 502 Internal API error
+  regexp: 'Repo-templating workflow component cleanup failed: error templating PaC files: failed to update file [^ ]+ in repo [^ ]+ revision [^ ]+: failed to update/create file: PUT https://gitlab\.cee\.redhat\.com/api/[^ ]+: 400 .message: Internal API error \(502\).'
+  test_dir:
+  - run-kflux-rhel-p01-2026_12_21T06_11_02_271000000_00_00
   type: loadtest
 - caused_by: gitlab.cee.redhat.com
   id: repo_templating_pac_file_update_failed_because_gitlab_cee_returned_error_400
