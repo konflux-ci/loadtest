@@ -3,7 +3,7 @@ module github.com/konflux-ci/loadtest
 go 1.27.3
 
 require (
-	github.com/konflux-ci/e2e-tests v0.0.0-20261203064427-2df1e421ed21
+	github.com/konflux-ci/e2e-tests v0.0.0-20261217093020-abda3ba96d61
 	github.com/konflux-ci/release-service v0.0.0-20261113085544-46488d998d96
 	github.com/spf13/cobra v1.10.2
 	github.com/tektoncd/pipeline v1.19.0
